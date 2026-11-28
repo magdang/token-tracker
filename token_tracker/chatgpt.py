@@ -1,4 +1,4 @@
-"""Account-only Codex 0.170.0 client. Codex alone owns credentials and refresh."""
+"""Account-only Codex client. Codex alone owns credentials and refresh."""
 
 import atexit
 from collections import deque
@@ -101,8 +101,12 @@ def check_codex(command, env, cwd, timeout):
         raise AccountError('Codex CLI version check timed out; check the configured executable.') from None
     if result.returncode:
         raise AccountError('Codex CLI was found but failed to start. Check its runtime installation; no account changes are needed.')
-    if result.stdout.strip() != b'codex-cli 0.170.0':
-        raise AccountError('Unsupported Codex CLI version or invalid executable. This account integration requires 0.170.0; set TOKEN_TRACKER_CODEX to a compatible executable.')
+    version = re.fullmatch(rb'codex-cli (0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)',
+                           result.stdout.strip())
+    # Reject older/malformed runtimes, not compatible CLI updates. Every
+    # response still passes verified()'s identity and quota attribution checks.
+    if version is None or tuple(map(int, version.groups())) < (0, 170, 0):
+        raise AccountError('Unsupported Codex CLI version or invalid executable. This account integration requires a stable release of 0.170.0 or newer; set TOKEN_TRACKER_CODEX to a compatible executable.')
 
 
 def private_dir(path):

@@ -1,5 +1,6 @@
 """Desktop discovery uses temporary executables, never real accounts."""
 import os
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -105,3 +106,17 @@ class ExecutableTests(unittest.TestCase):
         with patch.object(chatgpt, 'check_codex'), patch.object(chatgpt.subprocess, 'Popen', side_effect=PermissionError('secret')):
             with self.assertRaisesRegex(chatgpt.AccountError, 'app-server could not start'):
                 chatgpt.Server('1' * 32, executable=executable)
+
+    def test_version_gate_accepts_updates_but_rejects_unsupported_output(self):
+        for version in ('0.170.0', '0.170.1', '0.172.0', '1.0.0'):
+            with self.subTest(version=version):
+                result = subprocess.CompletedProcess([], 0, stdout=f'codex-cli {version}\n'.encode())
+                with patch.object(chatgpt.subprocess, 'run', return_value=result):
+                    chatgpt.check_codex(['codex'], {}, self.home, 1)
+        for output in (b'codex-cli 0.169.9', b'codex-cli 0.172.0-alpha',
+                       b'codex-cli 00.172.0', b'other-cli 0.172.0', b''):
+            with self.subTest(output=output):
+                result = subprocess.CompletedProcess([], 0, stdout=output)
+                with patch.object(chatgpt.subprocess, 'run', return_value=result):
+                    with self.assertRaisesRegex(chatgpt.AccountError, 'Unsupported'):
+                        chatgpt.check_codex(['codex'], {}, self.home, 1)

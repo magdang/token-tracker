@@ -31,8 +31,10 @@ Linux with Waybar and the system GTK/PyGObject bindings.
    "$TOKEN_TRACKER_CODEX" --version
    ```
 
-   ChatGPT linking requires exactly `codex-cli 0.170.0`. This installation
-   leaves your existing Codex installation unchanged.
+   ChatGPT linking requires a stable `codex-cli 0.170.0` or newer. The pinned
+   installation above leaves your existing Codex installation unchanged.
+   Newer releases are accepted, but account and quota identity fields are
+   still validated on every refresh; incompatible responses are rejected.
 
 4. Merge [examples/waybar.jsonc](examples/waybar.jsonc) into your existing
    Waybar config and [examples/waybar.css](examples/waybar.css) into its existing
