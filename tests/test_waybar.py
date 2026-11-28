@@ -75,6 +75,27 @@ class WaybarTests(unittest.TestCase):
         self.assertEqual(result.error, 'Provider refresh failed.')
         self.assertNotIn('0', self.collector.pending)
 
+    def test_network_failure_retries_after_15_seconds_and_recovers(self):
+        account = self.accounts[0]
+        previous = Snapshot('0', 'reported', '2026-11-18T12:00:00Z', [Metric('Session', 42)])
+        recovered = Snapshot('0', 'reported', '2026-11-18T12:01:00Z', [Metric('Session', 43)])
+        self.collector.results['0'] = previous
+        failed = Future()
+        failed.set_result(Snapshot('0', 'unavailable', error='Provider refresh failed.'))
+        self.collector.pending['0'] = (account, failed)
+        with patch('token_tracker.waybar.monotonic', return_value=100) as clock, \
+                patch.object(self.collector, 'collect', return_value=recovered) as collect:
+            self.assertEqual(self.collector.tick([account])['0'].source, 'stale')
+            clock.return_value = 110
+            self.collector.tick([account])
+            collect.assert_not_called()
+            clock.return_value = 115
+            self.collector.tick([account])
+            self.collector.pending['0'][1].result(2)
+            self.assertEqual(self.collector.tick([account])['0'], recovered)
+            self.assertIsNone(self.collector.results['0'].error)
+            self.assertIn('0', self.collector.pending)
+
     @patch('token_tracker.waybar.keyring', side_effect=ValueError('locked'))
     def test_failed_keyring_is_not_reprompted(self, keyring):
         account = dict(self.accounts[0], provider='openai-api')

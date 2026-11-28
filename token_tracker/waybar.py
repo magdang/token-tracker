@@ -68,7 +68,8 @@ class Collector:
             if result.error:
                 if previous and previous.metrics:
                     result = replace(previous, source='stale', error=result.error)
-                self.retry[identity] = now + 300
+                # Recover promptly after network loss, including suspend/resume.
+                self.retry[identity] = now + 15
             else:
                 self.retry[identity] = now
             self.results[identity] = result

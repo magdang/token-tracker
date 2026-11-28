@@ -351,9 +351,16 @@ class ChatGPTTests(unittest.TestCase):
         self.assertTrue(result.error)
         self.assertEqual(result.updated_at, collector.results[self.identity].updated_at)
         self.assertNotIn(self.identity, collector.pending)
-        self.assertGreater(collector.retry[self.identity], time.monotonic() + 290)
-        changed = {**account, 'name': 'Renamed'}
+        self.assertGreater(collector.retry[self.identity], time.monotonic() + 10)
+        self.assertLessEqual(collector.retry[self.identity], time.monotonic() + 15)
         self.scenario()
+        with patch('token_tracker.waybar.monotonic', return_value=collector.retry[self.identity]):
+            collector.tick([account])
+            collector.pending[self.identity][1].result(2)
+            recovered = collector.tick([account])[self.identity]
+            self.assertIsNone(recovered.error)
+            self.assertEqual(recovered.source, 'live · verified ChatGPT')
+        changed = {**account, 'name': 'Renamed'}
         self.assertEqual(collector.tick([changed]), {})
         self.assertIn(self.identity, collector.pending)
         collector.pending[self.identity][1].result(2)
